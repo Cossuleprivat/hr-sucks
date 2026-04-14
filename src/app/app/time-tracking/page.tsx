@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Play,
   Square,
@@ -13,22 +13,10 @@ import {
   AlertCircle,
   CheckCircle,
 } from "lucide-react";
+import { useApp } from "@/contexts/AppContext";
+import { formatMinutes } from "@/lib/initialData";
 
-const weekEntries = [
-  { day: "Montag, 08.04.", start: "08:45", end: "17:30", break: "45 min", total: "8:00", project: "Produkt-Entwicklung", status: "ok" },
-  { day: "Dienstag, 09.04.", start: "09:00", end: "18:15", break: "45 min", total: "8:30", project: "Kundenprojekt Alpha", status: "overtime" },
-  { day: "Mittwoch, 10.04.", start: "08:30", end: "17:00", break: "60 min", total: "7:30", project: "Produkt-Entwicklung", status: "under" },
-  { day: "Donnerstag, 11.04.", start: "09:15", end: "18:00", break: "45 min", total: "8:00", project: "Meetings & Review", status: "ok" },
-  { day: "Freitag, 12.04.", start: "08:00", end: "16:00", break: "30 min", total: "7:30", project: "Produkt-Entwicklung", status: "under" },
-];
-
-const teamOverview = [
-  { name: "Max M.", hours: "39:30", status: "ok", avatar: "bg-indigo-500" },
-  { name: "Anna S.", hours: "–", status: "absent", avatar: "bg-rose-500" },
-  { name: "Jan B.", hours: "40:15", status: "overtime", avatar: "bg-amber-500" },
-  { name: "Tom F.", hours: "38:45", status: "under", avatar: "bg-emerald-500" },
-  { name: "Eva K.", hours: "40:00", status: "ok", avatar: "bg-sky-500" },
-];
+const PROJECTS = ["Produkt-Entwicklung", "Kundenprojekt Alpha", "Meetings & Review", "Intern"];
 
 const statusIcons = {
   ok: <CheckCircle className="w-4 h-4 text-emerald-500" />,
@@ -37,9 +25,65 @@ const statusIcons = {
   absent: <Clock className="w-4 h-4 text-slate-300" />,
 };
 
+const teamOverview = [
+  { name: "Max M.", hours: "39:30", status: "ok" as const, avatar: "bg-indigo-500" },
+  { name: "Anna S.", hours: "–", status: "absent" as const, avatar: "bg-rose-500" },
+  { name: "Jan B.", hours: "40:15", status: "overtime" as const, avatar: "bg-amber-500" },
+  { name: "Tom F.", hours: "38:45", status: "under" as const, avatar: "bg-emerald-500" },
+  { name: "Eva K.", hours: "40:00", status: "ok" as const, avatar: "bg-sky-500" },
+];
+
+function formatSeconds(secs: number): string {
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  const s = secs % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function getEntryStatus(totalMin: number): "ok" | "overtime" | "under" {
+  if (totalMin >= 480) return totalMin > 480 ? "overtime" : "ok";
+  return "under";
+}
+
 export default function TimeTrackingPage() {
+  const { timeEntries } = useApp();
+
   const [isRunning, setIsRunning] = useState(false);
-  const [currentTime] = useState("02:34:17");
+  const [elapsed, setElapsed] = useState(0);
+  const [startedAt, setStartedAt] = useState<Date | null>(null);
+  const [project, setProject] = useState(PROJECTS[0]);
+  const [note, setNote] = useState("");
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (isRunning) {
+      intervalRef.current = setInterval(() => {
+        setElapsed((prev) => prev + 1);
+      }, 1000);
+    } else {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    }
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, [isRunning]);
+
+  function toggleTimer() {
+    if (isRunning) {
+      setIsRunning(false);
+    } else {
+      setStartedAt(new Date());
+      setElapsed(0);
+      setIsRunning(true);
+    }
+  }
+
+  const startedAtStr = startedAt
+    ? startedAt.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr"
+    : null;
+
+  const weekTotal = timeEntries.reduce((sum, e) => sum + e.totalMinutes, 0);
+  const weekTotalStr = formatMinutes(weekTotal);
 
   return (
     <div className="p-8">
@@ -70,25 +114,32 @@ export default function TimeTrackingPage() {
               <div>
                 <p className="text-sm text-slate-500 mb-1">Heutiger Arbeitstag</p>
                 <div className="text-5xl font-black text-slate-900 tabular-nums">
-                  {isRunning ? currentTime : "00:00:00"}
+                  {formatSeconds(elapsed)}
                 </div>
-                {isRunning && (
+                {isRunning && startedAtStr && (
                   <p className="text-sm text-emerald-500 mt-1 flex items-center gap-1">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse inline-block" />
-                    Läuft seit 08:45 Uhr
+                    Läuft seit {startedAtStr}
+                  </p>
+                )}
+                {!isRunning && elapsed > 0 && (
+                  <p className="text-sm text-slate-400 mt-1">
+                    Gestoppt · {formatSeconds(elapsed)} erfasst
                   </p>
                 )}
               </div>
               <div className="flex flex-col items-end gap-3">
                 <button
-                  onClick={() => setIsRunning(!isRunning)}
+                  onClick={toggleTimer}
                   className={`w-16 h-16 rounded-full flex items-center justify-center transition-all shadow-lg ${
                     isRunning
                       ? "bg-rose-500 hover:bg-rose-600 shadow-rose-200"
                       : "bg-emerald-500 hover:bg-emerald-600 shadow-emerald-200"
                   }`}
                 >
-                  {isRunning ? <Square className="w-6 h-6 text-white fill-white" /> : <Play className="w-6 h-6 text-white fill-white ml-1" />}
+                  {isRunning
+                    ? <Square className="w-6 h-6 text-white fill-white" />
+                    : <Play className="w-6 h-6 text-white fill-white ml-1" />}
                 </button>
                 <span className="text-xs text-slate-400">{isRunning ? "Stoppen" : "Starten"}</span>
               </div>
@@ -96,14 +147,17 @@ export default function TimeTrackingPage() {
             {isRunning && (
               <div className="mt-4 pt-4 border-t border-slate-100">
                 <div className="flex items-center gap-3">
-                  <select className="flex-1 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-700">
-                    <option>Produkt-Entwicklung</option>
-                    <option>Kundenprojekt Alpha</option>
-                    <option>Meetings & Review</option>
-                    <option>Intern</option>
+                  <select
+                    value={project}
+                    onChange={(e) => setProject(e.target.value)}
+                    className="flex-1 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-700"
+                  >
+                    {PROJECTS.map((p) => <option key={p}>{p}</option>)}
                   </select>
                   <input
                     type="text"
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
                     placeholder="Notiz hinzufügen..."
                     className="flex-1 px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
@@ -136,36 +190,41 @@ export default function TimeTrackingPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
-                {weekEntries.map((entry) => (
-                  <tr key={entry.day} className="hover:bg-slate-50/50">
-                    <td className="px-5 py-3.5 text-sm text-slate-700 font-medium">{entry.day}</td>
-                    <td className="px-4 py-3.5 text-sm text-slate-600">{entry.start}</td>
-                    <td className="px-4 py-3.5 text-sm text-slate-600">{entry.end}</td>
-                    <td className="px-4 py-3.5 text-sm text-slate-600">{entry.break}</td>
-                    <td className="px-4 py-3.5">
-                      <span className={`text-sm font-semibold ${
-                        entry.status === "overtime" ? "text-amber-600" :
-                        entry.status === "under" ? "text-rose-600" : "text-emerald-600"
-                      }`}>{entry.total}</span>
-                    </td>
-                    <td className="px-4 py-3.5 text-sm text-slate-500">{entry.project}</td>
-                    <td className="px-4 py-3.5">
-                      <button className="text-xs text-indigo-600 hover:underline">Bearbeiten</button>
-                    </td>
-                  </tr>
-                ))}
+                {timeEntries.map((entry) => {
+                  const status = getEntryStatus(entry.totalMinutes);
+                  return (
+                    <tr key={entry.id} className="hover:bg-slate-50/50">
+                      <td className="px-5 py-3.5 text-sm text-slate-700 font-medium">{entry.date}</td>
+                      <td className="px-4 py-3.5 text-sm text-slate-600">{entry.start}</td>
+                      <td className="px-4 py-3.5 text-sm text-slate-600">{entry.end}</td>
+                      <td className="px-4 py-3.5 text-sm text-slate-600">{entry.breakMin} min</td>
+                      <td className="px-4 py-3.5">
+                        <span className={`text-sm font-semibold ${
+                          status === "overtime" ? "text-amber-600" :
+                          status === "under" ? "text-rose-600" : "text-emerald-600"
+                        }`}>
+                          {formatMinutes(entry.totalMinutes)}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 text-sm text-slate-500">{entry.project}</td>
+                      <td className="px-4 py-3.5">
+                        <button className="text-xs text-indigo-600 hover:underline">Bearbeiten</button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
               <tfoot>
                 <tr className="bg-slate-50 border-t border-slate-200">
                   <td colSpan={4} className="px-5 py-3.5 text-sm font-semibold text-slate-700">Wochensumme</td>
-                  <td className="px-4 py-3.5 text-sm font-black text-indigo-600">39:30</td>
+                  <td className="px-4 py-3.5 text-sm font-black text-indigo-600">{weekTotalStr}</td>
                   <td colSpan={2} />
                 </tr>
               </tfoot>
             </table>
           </div>
 
-          {/* Monthly chart placeholder */}
+          {/* Monthly chart */}
           <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
             <h3 className="font-semibold text-slate-900 mb-4">Monatsverlauf April 2024</h3>
             <div className="flex items-end gap-2 h-32">
@@ -194,7 +253,7 @@ export default function TimeTrackingPage() {
             <h3 className="font-semibold text-slate-900 mb-4">Diese Woche</h3>
             <div className="space-y-3">
               {[
-                { label: "Geleistete Stunden", value: "39:30", color: "text-indigo-600" },
+                { label: "Geleistete Stunden", value: weekTotalStr, color: "text-indigo-600" },
                 { label: "Sollstunden", value: "40:00", color: "text-slate-600" },
                 { label: "Überstunden gesamt", value: "+8:30", color: "text-amber-600" },
                 { label: "Urlaubsrestkonto", value: "18 Tage", color: "text-emerald-600" },
@@ -220,7 +279,7 @@ export default function TimeTrackingPage() {
                     <div className="text-sm font-medium text-slate-800">{member.name}</div>
                     <div className="text-xs text-slate-400">{member.hours}</div>
                   </div>
-                  {statusIcons[member.status as keyof typeof statusIcons]}
+                  {statusIcons[member.status]}
                 </div>
               ))}
             </div>
