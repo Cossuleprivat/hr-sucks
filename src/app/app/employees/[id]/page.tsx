@@ -111,11 +111,11 @@ export default function EmployeeDetailPage({
             <h3 className="font-semibold text-slate-900 text-sm">Kontaktdaten</h3>
             <div className="space-y-3">
               {[
-                { icon: Mail, label: employee.email || "–" },
-                { icon: Phone, label: employee.phone || "–" },
-                { icon: MapPin, label: employee.location || "–" },
-              ].map(({ icon: Icon, label }) => (
-                <div key={label} className="flex items-center gap-2.5 text-sm text-slate-600">
+                { key: "email", icon: Mail, label: employee.email || "–" },
+                { key: "phone", icon: Phone, label: employee.phone || "–" },
+                { key: "location", icon: MapPin, label: employee.location || "–" },
+              ].map(({ key, icon: Icon, label }) => (
+                <div key={key} className="flex items-center gap-2.5 text-sm text-slate-600">
                   <Icon className="w-4 h-4 text-slate-400 flex-shrink-0" />
                   {label}
                 </div>
