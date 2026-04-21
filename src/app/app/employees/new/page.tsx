@@ -65,36 +65,36 @@ export default function NewEmployeePage() {
     return Object.keys(e).length === 0;
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!validate()) return;
     setSaving(true);
-    const initials = getInitials(form.firstName, form.lastName);
-    const avatarColor = randomColor();
-    const emp = addEmployee({
-      firstName: form.firstName.trim(),
-      lastName: form.lastName.trim(),
-      email: form.email.trim(),
-      phone: form.phone.trim(),
-      birthDate: form.birthDate,
-      gender: form.gender,
-      role: form.role.trim(),
-      department: form.department as Department,
-      startDate: form.startDate,
-      contractType: form.contractType as ContractType,
-      manager: form.manager,
-      vacationDays: Number(form.vacationDays),
-      salary: Number(form.salary),
-      iban: form.iban.trim(),
-      taxClass: form.taxClass,
-      status: "aktiv",
-      location: "",
-      initials,
-      avatarColor,
-    });
-    setTimeout(() => {
+    try {
+      const emp = await addEmployee({
+        firstName: form.firstName.trim(),
+        lastName: form.lastName.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim(),
+        birthDate: form.birthDate,
+        gender: form.gender,
+        role: form.role.trim(),
+        department: form.department as Department,
+        startDate: form.startDate,
+        contractType: form.contractType as ContractType,
+        manager: form.manager,
+        vacationDays: Number(form.vacationDays),
+        salary: Number(form.salary),
+        iban: form.iban.trim(),
+        taxClass: form.taxClass,
+        status: "aktiv",
+        location: "",
+        initials: getInitials(form.firstName, form.lastName),
+        avatarColor: randomColor(),
+      });
       router.push(`/app/employees/${emp.id}`);
-    }, 400);
+    } finally {
+      setSaving(false);
+    }
   }
 
   const managerOptions = employees.map((e) => `${e.firstName} ${e.lastName}`);

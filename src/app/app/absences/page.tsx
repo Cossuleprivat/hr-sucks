@@ -63,11 +63,11 @@ export default function AbsencesPage() {
     (a) => a.status === "aktiv" || a.status === "ausstehend"
   ).length;
 
-  function handleAddAbsence(e: React.FormEvent) {
+  async function handleAddAbsence(e: React.FormEvent) {
     e.preventDefault();
     const emp = employees.find((em) => em.id === form.employeeId);
     if (!emp || !form.from) return;
-    addAbsence({
+    await addAbsence({
       employeeId: emp.id,
       employeeName: `${emp.firstName} ${emp.lastName}`,
       type: form.type,
